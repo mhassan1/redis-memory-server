@@ -133,6 +133,7 @@ const redisServer = new RedisMemoryServer({
     args: [], // by default, no additional arguments; any additional command line arguments for `redis-server`
   },
   binary: {
+    flavor: 'redis' | 'valkey', // by default, 'redis'
     version: string, // by default, 'stable'
     downloadDir: string, // by default, 'node_modules/.cache/redis-memory-server/redis-binaries'
     ignoreDownloadCache: boolean, // by default, false
@@ -146,6 +147,7 @@ const redisServer = new RedisMemoryServer({
 
 ```sh
 REDISMS_DOWNLOAD_DIR=/path/to/redis/binaries # default target download directory
+REDISMS_FLAVOR=redis # default flavor (redis and valkey supported)
 REDISMS_VERSION=6.0.10 # default version to download
 REDISMS_IGNORE_DOWNLOAD_CACHE=true
 REDISMS_DEBUG=true
@@ -167,6 +169,7 @@ Environment variables have higher priority than contents of `package.json` files
 {
   "redisMemoryServer": {
     "downloadDir": "/path/to/redis/binaries",
+    "flavor": "redis",
     "version": "6.0.10",
     "ignoreDownloadCache": true,
     "debug": true,

@@ -11,13 +11,17 @@ import debug from 'debug';
 
 const log = debug('RedisMS:RedisBinary');
 
+export const DEFAULT_FLAVOR: RedisBinaryFlavor = 'redis';
 export const LATEST_VERSION: string = 'stable';
 
+export type RedisBinaryFlavor = 'redis' | 'valkey';
+
 export interface RedisBinaryCache {
-  [version: string]: string;
+  [cacheKey: string]: string;
 }
 
 export interface RedisBinaryOpts {
+  flavor?: RedisBinaryFlavor;
   version?: string;
   downloadDir?: string;
   systemBinary?: string;
@@ -48,11 +52,21 @@ export default class RedisBinary {
   }
 
   /**
-   * Check if specified version already exists in the cache
+   * Get cache key for specified flavor and version
+   * @param flavor The Flavor to check for
    * @param version The Version to check for
    */
-  static getCachePath(version: string): string {
-    return this.cache[version];
+  static getCachePathKey(flavor: RedisBinaryFlavor, version: string): string {
+    return `${flavor}_${version}`;
+  }
+
+  /**
+   * Check if specified flavor and version already exists in the cache
+   * @param flavor The Flavor to check for
+   * @param version The Version to check for
+   */
+  static getCachePath(flavor: RedisBinaryFlavor, version: string): string {
+    return this.cache[this.getCachePathKey(flavor, version)];
   }
 
   /**
@@ -63,12 +77,12 @@ export default class RedisBinary {
   static async getDownloadPath(
     options: Required<Omit<RedisBinaryOpts, 'systemBinary'>>
   ): Promise<string> {
-    const { downloadDir, version, ignoreDownloadCache } = options;
+    const { downloadDir, flavor, version, ignoreDownloadCache } = options;
     // create downloadDir
     await mkdir(downloadDir, { recursive: true });
 
     /** Lockfile path */
-    const lockfile = path.resolve(downloadDir, `${version}.lock`);
+    const lockfile = path.resolve(downloadDir, `${flavor}_${version}.lock`);
     // wait to get a lock
     // downloading of binaries may be quite long procedure
     // that's why we are using so big wait/stale periods
@@ -89,13 +103,14 @@ export default class RedisBinary {
     });
 
     // check cache if it got already added to the cache
-    if (!this.getCachePath(version) || ignoreDownloadCache) {
+    if (!this.getCachePath(flavor, version) || ignoreDownloadCache) {
       const downloader = new RedisBinaryDownload({
         downloadDir,
+        flavor,
         version,
         ignoreDownloadCache,
       });
-      this.cache[version] = await downloader.getRedisServerPath();
+      this.cache[this.getCachePathKey(flavor, version)] = await downloader.getRedisServerPath();
     }
     // remove lock
     await new Promise((res) => {
@@ -108,7 +123,7 @@ export default class RedisBinary {
         res(null); // we don't care if it was successful or not
       });
     });
-    return this.getCachePath(version);
+    return this.getCachePath(flavor, version);
   }
 
   /**
@@ -139,6 +154,7 @@ export default class RedisBinary {
               }) || '',
               'redis-binaries'
             )),
+      flavor: (resolveConfig('FLAVOR') as RedisBinaryFlavor) || DEFAULT_FLAVOR,
       version: resolveConfig('VERSION') || LATEST_VERSION,
       systemBinary: resolveConfig('SYSTEM_BINARY'),
       ignoreDownloadCache: envToBool(resolveConfig('IGNORE_DOWNLOAD_CACHE')),
@@ -175,7 +191,7 @@ export default class RedisBinary {
     }
 
     if (!binaryPath && !options.ignoreDownloadCache) {
-      binaryPath = this.getCachePath(options.version);
+      binaryPath = this.getCachePath(options.flavor, options.version);
     }
 
     if (!binaryPath) {

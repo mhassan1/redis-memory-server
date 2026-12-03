@@ -2,7 +2,7 @@ import * as tmp from 'tmp';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
 import path from 'path';
-import RedisBinary, { LATEST_VERSION } from '../RedisBinary';
+import RedisBinary, { DEFAULT_FLAVOR, LATEST_VERSION } from '../RedisBinary';
 import RedisBinaryDownload from '../RedisBinaryDownload';
 
 tmp.setGracefulCleanup();
@@ -46,26 +46,30 @@ describe('RedisBinary', () => {
 
   describe('getDownloadPath', () => {
     it('should download binary and keep it in cache', async () => {
+      const flavor = DEFAULT_FLAVOR;
       const version = LATEST_VERSION;
       const binPath = await RedisBinary.getPath({
         downloadDir: tmpDir.name,
+        flavor,
         version,
       });
 
       // eg. /tmp/redis-mem-bin-33990ScJTSRNSsFYf/redis-download/a811facba94753a2eba574f446561b7e/redis-macOS-x86_64-3.5.5-13-g00ee4f5/
       expect(RedisBinaryDownload).toHaveBeenCalledWith({
         downloadDir: tmpDir.name,
+        flavor,
         version,
         ignoreDownloadCache: false,
       });
 
       expect(mockGetRedisServerPath).toHaveBeenCalledTimes(1);
 
-      expect(RedisBinary.cache[version]).toBeDefined();
-      expect(RedisBinary.cache[version]).toEqual(binPath);
+      expect(RedisBinary.cache[`redis_${version}`]).toBeDefined();
+      expect(RedisBinary.cache[`redis_${version}`]).toEqual(binPath);
 
       await RedisBinary.getPath({
         downloadDir: tmpDir.name,
+        flavor,
         version,
       });
 
@@ -73,6 +77,7 @@ describe('RedisBinary', () => {
 
       await RedisBinary.getPath({
         downloadDir: tmpDir.name,
+        flavor,
         version,
         ignoreDownloadCache: true,
       });
@@ -83,8 +88,8 @@ describe('RedisBinary', () => {
 
   describe('getCachePath', () => {
     it('should get the cache', async () => {
-      RedisBinary.cache['3.4.2'] = '/bin/redis-server';
-      expect(RedisBinary.getCachePath('3.4.2')).toEqual('/bin/redis-server');
+      RedisBinary.cache['redis_3.4.2'] = '/bin/redis-server';
+      expect(RedisBinary.getCachePath('redis', '3.4.2')).toEqual('/bin/redis-server');
     });
   });
 

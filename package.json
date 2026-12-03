@@ -74,7 +74,7 @@
     "https-proxy-agent": "^7.0.0",
     "lockfile": "^1.0.4",
     "semver": "^7.5.3",
-    "tar": "^7.5.4",
+    "tar": "^8.0.2",
     "tmp": "^0.2.1"
   },
   "dependenciesMeta": {

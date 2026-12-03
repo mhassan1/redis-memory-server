@@ -5299,7 +5299,7 @@ __metadata:
     prettier: "npm:^3.5.3"
     rimraf: "npm:^6.1.4"
     semver: "npm:^7.5.3"
-    tar: "npm:^7.5.4"
+    tar: "npm:^8.0.2"
     tmp: "npm:^0.2.1"
     ts-jest: "npm:^29.1.1"
     typescript: "npm:~6.0.3"
@@ -5670,7 +5670,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.5.4, tar@npm:^7.5.7":
+"tar@npm:^7.5.7":
   version: 7.5.22
   resolution: "tar@npm:7.5.22"
   dependencies:
@@ -5680,6 +5680,13 @@ __metadata:
     minizlib: "npm:^3.1.0"
     yallist: "npm:^5.0.0"
   checksum: 10c0/1311f6be85a8157ac4c9147bae43e13923d2a1aae15e4aa1bd5239e4e03d2cf53cfe103dde7f35832fbb4c938b042856bc8e9a0afd29abd05e2d1608788c4fea
+  languageName: node
+  linkType: hard
+
+"tar@npm:^8.0.2":
+  version: 8.0.4
+  resolution: "tar@npm:8.0.4"
+  checksum: 10c0/dad19b521ad5bcf749dd6b20e686aa47d67bc8b43ddcce7f7732818d36da733170d8be5611374e96e39b1ed6f4ac82ed4592ff420d69a1e56a19c111740290db
   languageName: node
   linkType: hard
 

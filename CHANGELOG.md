@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.18.1](https://github.com/mhassan1/redis-memory-server/compare/v0.18.0...v0.18.1) (2026-12-03)
+
+### Bug Fixes
+
+* bump vulnerable runtime dependency `tar` ([db0ecf5](https://github.com/mhassan1/redis-memory-server/commit/db0ecf55d48f6329a82ee8016f9672a36682d86b))
+
 ## [0.18.0](https://github.com/mhassan1/redis-memory-server/compare/v0.17.2...v0.18.0) (2026-12-03)
 
 ### Features

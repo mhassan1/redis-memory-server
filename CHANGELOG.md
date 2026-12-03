@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
+All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
+
+## [0.18.0](https://github.com/mhassan1/redis-memory-server/compare/v0.17.2...v0.18.0) (2026-12-03)
+
+### Features
+
+* add valkey support ([7f6a884](https://github.com/mhassan1/redis-memory-server/commit/7f6a884728a1d0339123c18468a3aa992ea424e9))
 
 ### [0.17.2](https://github.com/mhassan1/redis-memory-server/compare/v0.17.1...v0.17.2) (2026-11-10)
 

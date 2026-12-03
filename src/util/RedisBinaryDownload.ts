@@ -7,7 +7,7 @@ import * as tar from 'tar';
 
 import RedisBinaryDownloadUrl from './RedisBinaryDownloadUrl';
 import { DownloadProgressT } from '../types';
-import { LATEST_VERSION } from './RedisBinary';
+import { RedisBinaryFlavor, DEFAULT_FLAVOR, LATEST_VERSION } from './RedisBinary';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
@@ -18,6 +18,7 @@ import { tmpdir } from 'os';
 const log = debug('RedisMS:RedisBinaryDownload');
 
 export interface RedisBinaryDownloadOpts {
+  flavor?: RedisBinaryFlavor;
   version?: string;
   downloadDir?: string;
   ignoreDownloadCache?: boolean;
@@ -41,10 +42,12 @@ export default class RedisBinaryDownload {
   _downloadingUrl?: string;
 
   downloadDir: string;
+  flavor: RedisBinaryFlavor;
   version: string;
   ignoreDownloadCache: boolean;
 
-  constructor({ downloadDir, version, ignoreDownloadCache }: RedisBinaryDownloadOpts) {
+  constructor({ downloadDir, flavor, version, ignoreDownloadCache }: RedisBinaryDownloadOpts) {
+    this.flavor = flavor ?? DEFAULT_FLAVOR;
     this.version = version ?? LATEST_VERSION;
     this.downloadDir = path.resolve(downloadDir || 'redis-download');
     this.ignoreDownloadCache = ignoreDownloadCache ?? false;
@@ -61,8 +64,8 @@ export default class RedisBinaryDownload {
    * otherwise download it and then return the path
    */
   async getRedisServerPath(): Promise<string> {
-    const binaryName = process.platform === 'win32' ? 'memurai.exe' : 'redis-server';
-    const redisServerPath = path.resolve(this.downloadDir, this.version, binaryName);
+    const binaryName = process.platform === 'win32' ? 'memurai.exe' : this.getFlavorBinaryName();
+    const redisServerPath = path.resolve(this.downloadDir, this.getVersionDir(), binaryName);
 
     if (await this.locationExists(redisServerPath)) {
       if (!this.ignoreDownloadCache) {
@@ -94,6 +97,7 @@ export default class RedisBinaryDownload {
    */
   async startDownload(): Promise<string> {
     const mbdUrl = new RedisBinaryDownloadUrl({
+      flavor: this.flavor,
       version: this.version,
     });
 
@@ -144,8 +148,12 @@ export default class RedisBinaryDownload {
       throw new Error(`RedisBinaryDownload: missing filename for url ${downloadUrl}`);
     }
 
-    const downloadLocation = path.resolve(this.downloadDir, filename);
-    const tempDownloadLocation = path.resolve(this.downloadDir, `${filename}.downloading`);
+    const downloadLocationFilename = this.getDownloadLocationFilename(filename);
+    const downloadLocation = path.resolve(this.downloadDir, downloadLocationFilename);
+    const tempDownloadLocation = path.resolve(
+      this.downloadDir,
+      `${downloadLocationFilename}.downloading`
+    );
     log(`Downloading${proxy ? ` via proxy ${proxy}` : ''}: "${downloadUrl}"`);
 
     if (await this.locationExists(downloadLocation)) {
@@ -172,7 +180,7 @@ export default class RedisBinaryDownload {
    * @returns extracted directory location
    */
   async extract(redisArchive: string): Promise<string> {
-    const extractDir = path.resolve(this.downloadDir, this.version, 'extracted');
+    const extractDir = path.resolve(this.downloadDir, this.getVersionDir(), 'extracted');
     log(`extract(): ${extractDir}`);
 
     if (!fs.existsSync(extractDir)) {
@@ -266,21 +274,49 @@ export default class RedisBinaryDownload {
               );
               return;
             }
+            if (
+              typeof response.statusCode === 'number' &&
+              response.statusCode >= 300 &&
+              response.statusCode < 400
+            ) {
+              if (typeof response.headers['location'] !== 'string') {
+                reject(new Error('Missing location header in redirect response'));
+                return;
+              }
+              const nextUrlObj = url.parse(response.headers['location']);
+              if (!nextUrlObj.hostname || !nextUrlObj.path) {
+                throw new Error(`Received incorrect redirect url: ${response.headers['location']}`);
+              }
+              this.httpDownload(
+                {
+                  ...httpOptions,
+                  hostname: nextUrlObj.hostname,
+                  port: nextUrlObj.port || '443',
+                  path: nextUrlObj.path,
+                  protocol: nextUrlObj.protocol || 'https:',
+                },
+                downloadLocation,
+                tempDownloadLocation
+              ).then(resolve, reject);
+              return;
+            }
             reject(new Error('Status Code isnt 200!'));
             return;
           }
-          if (typeof response.headers['content-length'] != 'string') {
-            reject(new Error('Response header "content-length" is empty!'));
-            return;
-          }
           this.dlProgress.current = 0;
-          this.dlProgress.length = parseInt(response.headers['content-length'], 10);
+          this.dlProgress.length =
+            typeof response.headers['content-length'] == 'string'
+              ? parseInt(response.headers['content-length'], 10)
+              : Infinity;
           this.dlProgress.totalMb = Math.round((this.dlProgress.length / 1048576) * 10) / 10;
 
           response.pipe(fileStream);
 
           fileStream.on('finish', async () => {
-            if (this.dlProgress.current < this.dlProgress.length) {
+            if (
+              this.dlProgress.length !== Infinity &&
+              this.dlProgress.current < this.dlProgress.length
+            ) {
               const downloadUrl =
                 this._downloadingUrl ||
                 `${httpOptions.protocol}//${httpOptions.hostname}/${httpOptions.path}`;
@@ -329,7 +365,11 @@ export default class RedisBinaryDownload {
     const mbComplete = Math.round((this.dlProgress.current / 1048576) * 10) / 10;
 
     const crReturn = '\r';
-    const message = `Downloading Redis ${this.version}: ${percentComplete} % (${mbComplete}mb / ${this.dlProgress.totalMb}mb)${crReturn}`;
+    const progressMessage =
+      this.dlProgress.length < Infinity
+        ? `${percentComplete} % (${mbComplete}mb / ${this.dlProgress.totalMb}mb)}`
+        : `${mbComplete}mb`;
+    const message = `Downloading ${this.getFlavorFriendlyName()} ${this.version}: ${progressMessage}${crReturn}`;
     if (process.stdout.isTTY) {
       // if TTY overwrite last line over and over until finished
       process.stdout.write(message);
@@ -344,7 +384,7 @@ export default class RedisBinaryDownload {
    * @returns void
    */
   async makeInstall(extractDir: string): Promise<void> {
-    const binaryName = 'redis-server';
+    const binaryName = this.getFlavorBinaryName();
     log(`makeInstall(): ${extractDir}`);
     const makeFileContents = (
       await promisify(fs.readFile)(path.resolve(extractDir, 'Makefile'))
@@ -399,5 +439,44 @@ export default class RedisBinaryDownload {
       }
       return false;
     }
+  }
+
+  /**
+   * Get the name of the version directory
+   */
+  getVersionDir(): string {
+    // for backwards compatibility from before we had the `flavor` option,
+    // skip the `flavor` prefix for `redis`, which was the only `flavor`
+    return this.flavor === 'redis' ? this.version : `${this.flavor}-${this.version}`;
+  }
+
+  /**
+   * Get the download filename
+   * @param filename The original filename from the request url
+   */
+  getDownloadLocationFilename(filename: string): string {
+    // for backwards compatibility from before we had the `flavor` option,
+    // skip the `flavor` prefix for `redis`, which was the only `flavor`
+    return this.flavor === 'redis' ? filename : `${this.flavor}-${filename}`;
+  }
+
+  /**
+   * Get the binary name for a flavor
+   */
+  getFlavorBinaryName(): string {
+    return {
+      redis: 'redis-server',
+      valkey: 'valkey-server',
+    }[this.flavor];
+  }
+
+  /**
+   * Get the friendly name for a flavor
+   */
+  getFlavorFriendlyName(): string {
+    return {
+      redis: 'Redis',
+      valkey: 'Valkey',
+    }[this.flavor];
   }
 }

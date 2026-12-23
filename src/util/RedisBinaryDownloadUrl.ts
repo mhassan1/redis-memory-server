@@ -38,7 +38,7 @@ export default class RedisBinaryDownloadUrl {
       log('Getting download link from Memurai');
       const response = await new Promise<IncomingMessage>((resolve, reject) => {
         https.get(
-          `https://www.memurai.com/api/request-download-link?version=windows-${this.flavor}`,
+          `https://vars.memurai.com/api/request-download-link?version=windows-${this.flavor}`,
           (response) => {
             if (response.statusCode !== 200) {
               return reject(new Error("Memurai Status code isn't 200!"));

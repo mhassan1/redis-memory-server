@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.18.2](https://github.com/mhassan1/redis-memory-server/compare/v0.18.1...v0.18.2) (2026-12-23)
+
+### Bug Fixes
+
+* fix memurai download request hostname ([d25ab73](https://github.com/mhassan1/redis-memory-server/commit/d25ab7343bb14cc253a6fa615ec43853d20efadc))
+
 ## [0.18.1](https://github.com/mhassan1/redis-memory-server/compare/v0.18.0...v0.18.1) (2026-12-03)
 
 ### Bug Fixes
